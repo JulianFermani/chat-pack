@@ -2,6 +2,7 @@ import { Message } from 'whatsapp-web.js';
 
 import { WhatsappService } from '@client/whatsapp.service';
 import { SessionManager } from '@session/session-manager';
+import { getSessionKey } from '@session/session-key';
 import { UserSession } from '@session/user-session.interface';
 
 export async function backOneSession<T>(
@@ -29,7 +30,7 @@ export async function backOneSession<T>(
     }
     session.back = true;
   } else if (message.body.trim() === '99') {
-    sessionManager.delete(message.from);
+    sessionManager.delete(getSessionKey(message));
     await whatsappClient.sendMessage(
       message.from,
       '🚮 Su sesión ha sido eliminada correctamente',
