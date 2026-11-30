@@ -24,6 +24,7 @@ export function getEmojiForCommand(commandName: string): string {
     hola: '🗣️',
     stickerDirectMessage: '🎨',
     stickerGroupMessage: '👥',
+    agregaraudio: '🔊',
     sumarDosNumeros: '➕',
     verPeliculas: '🎬',
     verColectivos: '🚌',

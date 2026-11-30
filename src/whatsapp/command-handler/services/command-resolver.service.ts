@@ -26,7 +26,11 @@ export class CommandResolverService {
       return cmd;
     }
 
-    if (ctx.isMedia) {
+    const isGroupStickerReply =
+      ctx.isGroup &&
+      ctx.message.hasQuotedMsg &&
+      (ctx.normalizedText === 'sticker' || ctx.normalizedText === 'imagen');
+    if (ctx.isMedia || isGroupStickerReply) {
       const key = ctx.isGroup ? 'stickergroupmessage' : 'stickerdirectmessage';
       return this.commandRegistry.get(key);
     }

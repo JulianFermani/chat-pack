@@ -5,6 +5,7 @@ import { Message } from 'whatsapp-web.js';
 import { WhatsappService } from '@client/whatsapp.service';
 import { MessageContext } from '@command-handler/interfaces/message-context.interface';
 import { SessionManager } from '@session/session-manager';
+import { getSessionKey } from '@session/session-key';
 import { UserSession } from '@session/user-session.interface';
 import { Command } from '@shared/interfaces/command.interface';
 
@@ -25,7 +26,7 @@ export class CommandExecuterService {
           backSteps: command.backSteps,
           data: {},
         };
-        this.sessionManager.set(ctx.userId, newSession);
+        this.sessionManager.set(getSessionKey(ctx.message), newSession);
         await this.executeCommandAndPersist(command, ctx.message, newSession);
       } else {
         await command.execute(ctx.message);
@@ -41,14 +42,16 @@ export class CommandExecuterService {
     message: Message,
     session?: UserSession<any>,
   ): Promise<void> {
+    const sessionKey = getSessionKey(message);
     try {
       const updatedSession = await command.execute(message, session);
       if (updatedSession) {
-        this.sessionManager.set(message.from, updatedSession);
+        this.sessionManager.set(sessionKey, updatedSession);
       } else {
-        this.sessionManager.delete(message.from);
+        this.sessionManager.delete(sessionKey);
       }
     } catch (err: unknown) {
+      this.sessionManager.delete(sessionKey);
       await this.handleExecutionError(err, message.from);
     }
   }

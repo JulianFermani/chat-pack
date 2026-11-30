@@ -11,10 +11,16 @@ import {
 } from './services';
 import { WhatsappService } from '@client/whatsapp.service';
 import { SessionManager } from '@session/session-manager';
+import { getSessionKey } from '@session/session-key';
+import type { Command } from '@shared/interfaces/command.interface';
 
 @Injectable()
 export class CommandHandlerService {
   private readonly logger = new Logger(CommandHandlerService.name);
+  private readonly pendingMessages = new Map<
+    string,
+    Promise<Command | undefined>
+  >();
   constructor(
     private readonly sessionManager: SessionManager,
     private readonly whatsappClient: WhatsappService,
@@ -29,7 +35,9 @@ export class CommandHandlerService {
 
     const isCommand = body.startsWith('/');
 
-    const commandName = isCommand ? body.slice(1).split(' ')[0] : undefined;
+    const commandName = isCommand
+      ? body.slice(1).split(/\s+/, 1)[0]
+      : undefined;
 
     const isGroup = message.from.endsWith('@g.us');
 
@@ -53,8 +61,28 @@ export class CommandHandlerService {
   @OnEvent('whatsapp.message')
   async handle(message: Message) {
     const ctx = this.buildContext(message);
+    const sessionKey = getSessionKey(message);
+    const previous = this.pendingMessages.get(sessionKey) ?? Promise.resolve();
+    const pending = previous
+      .catch(() => undefined)
+      .then(() => this.routeMessage(ctx, sessionKey));
+    this.pendingMessages.set(sessionKey, pending);
 
-    const session = this.sessionManager.get(ctx.userId);
+    const command = await pending.finally(() => {
+      if (this.pendingMessages.get(sessionKey) === pending) {
+        this.pendingMessages.delete(sessionKey);
+      }
+    });
+    if (command) {
+      await this.commandExecuterService.executeCommandFlow(ctx, command);
+    }
+  }
+
+  private async routeMessage(
+    ctx: MessageContext,
+    sessionKey: string,
+  ): Promise<Command | undefined> {
+    const session = this.sessionManager.get(sessionKey);
 
     // Si la sesión existe
     if (session) {
@@ -68,7 +96,11 @@ export class CommandHandlerService {
       return;
     }
 
-    // 3) Ejecutar comando (sesión o no)
-    await this.commandExecuterService.executeCommandFlow(ctx, command);
+    if (command.usesSession) {
+      await this.commandExecuterService.executeCommandFlow(ctx, command);
+      return;
+    }
+
+    return command;
   }
 }
