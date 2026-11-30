@@ -1,3 +1,4 @@
+import { CommandExecuterService } from './command-executer.service';
 import { SessionFlowService } from './session-flow.service';
 import { backOneSession } from '@shared/utils/back-one-session.util';
 
@@ -17,10 +18,6 @@ describe('SessionFlowService', () => {
   const sessionManager = {
     set: jest.fn(),
     delete: jest.fn(),
-  };
-
-  const commandExecuterService = {
-    executeCommandFlow: jest.fn(),
   };
 
   let service: SessionFlowService;
@@ -44,7 +41,7 @@ describe('SessionFlowService', () => {
       commandRegistry as any,
       whatsappClient as any,
       sessionManager as any,
-      commandExecuterService as any,
+      new CommandExecuterService(sessionManager as any, whatsappClient as any),
     );
   });
 

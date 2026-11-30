@@ -17,8 +17,8 @@ export async function stickerGroupMessageSender(
     message.hasQuotedMsg
   ) {
     const quotedMsg = await message.getQuotedMessage();
-    if (quotedMsg.hasMedia) {
-      await stickerMediaSender(quotedMsg, whatsappClient, true);
+    if (quotedMsg?.hasMedia) {
+      await stickerMediaSender(quotedMsg, whatsappClient, true, message.from);
     } else {
       await message.reply('*[❎]* Responde una imagen primero');
     }
@@ -27,8 +27,8 @@ export async function stickerGroupMessageSender(
     message.hasQuotedMsg
   ) {
     const quotedMsg = await message.getQuotedMessage();
-    if (quotedMsg.hasMedia) {
-      await stickerMediaSender(quotedMsg, whatsappClient, false);
+    if (quotedMsg?.hasMedia) {
+      await stickerMediaSender(quotedMsg, whatsappClient, false, message.from);
     } else {
       await message.reply('*[❎]* Responde un sticker primero');
     }

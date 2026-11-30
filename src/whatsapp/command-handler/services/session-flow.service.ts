@@ -4,6 +4,7 @@ import { WhatsappService } from '@client/whatsapp.service';
 import { MessageContext } from '@command-handler/interfaces/message-context.interface';
 import { CommandRegistry } from '@command-registry/command-registry';
 import { SessionManager } from '@session/session-manager';
+import { getSessionKey } from '@session/session-key';
 import { UserSession } from '@session/user-session.interface';
 import { backOneSession } from '@shared/utils/back-one-session.util';
 import { CommandExecuterService } from './command-executer.service';
@@ -39,10 +40,11 @@ export class SessionFlowService {
       return;
     }
     const command = this.commandRegistry.get(commandName);
+    const sessionKey = getSessionKey(ctx.message);
     // Si no existe el comando
     // Elimina el usuario de la sesión y envia un mensaje
     if (!command) {
-      this.sessionManager.delete(ctx.userId);
+      this.sessionManager.delete(sessionKey);
       await this.whatsappClient.sendMessage(
         ctx.userId,
         'Error: comando no encontrado, para ver la lista de comandos envie */comandos*',
@@ -51,11 +53,11 @@ export class SessionFlowService {
     }
 
     // Ejecuta el comando y recibe la sesión updateada del usuario
-    const updatedSession = await command.execute(ctx.message, session);
-    if (updatedSession) {
-      this.sessionManager.set(ctx.userId, updatedSession);
-    } else {
-      this.sessionManager.delete(ctx.userId);
-    }
+    this.sessionManager.set(sessionKey, updated);
+    await this.commandExecuterService.executeCommandAndPersist(
+      command,
+      ctx.message,
+      updated,
+    );
   }
 }

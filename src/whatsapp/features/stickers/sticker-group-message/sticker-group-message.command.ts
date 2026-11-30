@@ -10,8 +10,10 @@ import { AbstractCommand } from '@shared/interfaces/abstract-command.interface';
 @Injectable()
 export class StickerGroupMessageCommand extends AbstractCommand {
   name = 'stickerGroupMessage';
-  description =
-    'Convierte una foto o video a sticker, y viceversa, dentro de un grupo.\n Para usarlo no hace falta el comando: simplemente enviá una imagen o video con la palabra "sticker", o respondé uno con esa palabra para convertirlo.\nPara convertir un sticker en imagen, respondé con la palabra "imagen".';
+  description = [
+    'En grupos, respondé *sticker* a una foto o un video, o poné *sticker* en el texto al enviarlo. Si el video tiene sonido, uso los primeros cinco segundos.',
+    'Para elegir otro audio, respondé con */agregaraudio*. Para convertir un sticker en imagen, respondé con *imagen*.',
+  ].join('\n');
   usesSession = false;
 
   constructor(
