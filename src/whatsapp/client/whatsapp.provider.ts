@@ -126,7 +126,7 @@ export const whatsappClientProvider = {
           '--disable-gpu',
         ],
       },
-      ffmpegPath: '/usr/bin/ffmpeg',
+      ffmpegPath: configService.get<string>('FFMPEG_PATH')?.trim() || 'ffmpeg',
     });
     return client;
   },
