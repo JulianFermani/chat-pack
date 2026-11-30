@@ -10,8 +10,11 @@ import { AbstractCommand } from '@shared/interfaces/abstract-command.interface';
 @Injectable()
 export class StickerDirectMessageCommand extends AbstractCommand {
   name = 'stickerDirectMessage';
-  description =
-    'Convierte una foto o video a sticker, y viceversa, en mensajes privados.\nNo es necesario usar el comando: simplemente mandale una imagen o video y te lo convierte a sticker.\nPara convertir un sticker a imagen, enviás el sticker y te devuelve la imagen original.';
+  description = [
+    'En privado, mandame una foto o un video y te devuelvo un sticker sin que tengas que escribir un comando.',
+    'Si el video tiene sonido, uso los primeros cinco segundos. Para ponerle otro audio, respondé al video con */agregaraudio*.',
+    'Si me mandás un sticker, te lo devuelvo como imagen.',
+  ].join('\n');
   usesSession = false;
 
   constructor(

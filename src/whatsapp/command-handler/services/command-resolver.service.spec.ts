@@ -92,6 +92,23 @@ describe('CommandResolverService', () => {
     expect(result).toBe(mediaCommand);
   });
 
+  it('routes a plain text group reply to the sticker command', async () => {
+    const mediaCommand = { name: 'sticker-group' };
+    commandRegistry.get.mockReturnValue(mediaCommand);
+
+    const result = await service.resolve(
+      buildContext({
+        isCommand: false,
+        isGroup: true,
+        body: 'Sticker',
+        normalizedText: 'sticker',
+        message: { hasQuotedMsg: true } as Message,
+      }),
+    );
+
+    expect(result).toBe(mediaCommand);
+  });
+
   it('resolves social download command after command and media resolution', async () => {
     const socialCommand = { name: 'socialDownload' };
     socialLinkDetector.extractFirstSupportedUrl.mockReturnValue(
@@ -151,3 +168,4 @@ describe('CommandResolverService', () => {
     expect(commandRegistry.get).not.toHaveBeenCalledWith('hola');
   });
 });
+import type { Message } from 'whatsapp-web.js';
