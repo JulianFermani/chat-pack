@@ -17,10 +17,12 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           script: |
+            set -e
             cd ~/chat-pack/
             git fetch origin main
             git reset --hard origin/main
             CONTAINER_IDS=$(docker ps -a | grep "chat-pack:latest" | awk '{print $1}')
+            docker build -t chat-pack .
             if [ ! -z "$CONTAINER_IDS" ]; then
               echo "Stopping containers: $CONTAINER_IDS"
               docker stop $CONTAINER_IDS
@@ -29,6 +31,5 @@ jobs:
             else
               echo "No containers found for image 'chat-pack:latest'"
             fi
-            docker build -t chat-pack .
             docker run --restart always --network=chat-pack-net \
               -e WHATSAPP_AUTH_MODE=remote -d chat-pack:latest
