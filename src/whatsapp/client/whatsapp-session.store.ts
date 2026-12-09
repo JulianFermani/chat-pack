@@ -1,5 +1,6 @@
 import { createReadStream, createWriteStream } from 'node:fs';
-import { join } from 'node:path';
+import { mkdir } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { mongo } from 'mongoose';
 import type { Store } from 'whatsapp-web.js';
@@ -38,6 +39,7 @@ export const createWhatsappSessionStore = (
     async extract({ session, path }) {
       const { bucket, filename } = sessionFiles(session);
 
+      await mkdir(dirname(path), { recursive: true });
       await pipeline(
         bucket.openDownloadStreamByName(filename),
         createWriteStream(path),
