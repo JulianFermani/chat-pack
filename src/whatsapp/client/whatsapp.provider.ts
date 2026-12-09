@@ -1,6 +1,10 @@
-import { Client, LocalAuth, RemoteAuth, type Store } from 'whatsapp-web.js';
-
+import { resolve } from 'node:path';
 import { ConfigService } from '@nestjs/config';
+import type { Connection } from 'mongoose';
+import { Client, LocalAuth, RemoteAuth } from 'whatsapp-web.js';
+
+import { DATABASE_CONNECTION } from '@database/database.constants';
+import { createWhatsappSessionStore } from './whatsapp-session.store';
 
 export const WHATSAPP_CLIENT = 'WHATSAPP_CLIENT';
 
@@ -8,12 +12,6 @@ type WhatsappAuthMode = 'local' | 'remote';
 
 const DEFAULT_CLIENT_ID = 'cliente';
 const DEFAULT_REMOTE_BACKUP_SYNC_INTERVAL_MS = 60000;
-
-type MongooseModule = typeof import('mongoose');
-
-type MongoStoreConstructor = new (options: {
-  mongoose: MongooseModule;
-}) => Store;
 
 const getRequiredConfig = (
   configService: ConfigService,
@@ -56,44 +54,22 @@ const getRemoteBackupSyncIntervalMs = (
 
   const backupSyncIntervalMs = Number(configuredValue);
 
-  if (!Number.isInteger(backupSyncIntervalMs) || backupSyncIntervalMs <= 0) {
+  if (
+    !Number.isInteger(backupSyncIntervalMs) ||
+    backupSyncIntervalMs < DEFAULT_REMOTE_BACKUP_SYNC_INTERVAL_MS
+  ) {
     throw new Error(
-      'WHATSAPP_REMOTE_BACKUP_SYNC_INTERVAL_MS debe ser un entero positivo.',
+      'WHATSAPP_REMOTE_BACKUP_SYNC_INTERVAL_MS debe ser un entero de al menos 60000.',
     );
   }
 
   return backupSyncIntervalMs;
 };
 
-const ensureMongoConnection = async (
-  mongoUri: string,
-  mongoose: MongooseModule,
+const buildAuthStrategy = (
+  configService: ConfigService,
+  connection: Connection,
 ) => {
-  if (mongoose.connection.readyState === mongoose.STATES.disconnected) {
-    await mongoose.connect(mongoUri);
-  }
-};
-
-const buildRemoteAuthStrategy = async (configService: ConfigService) => {
-  const mongoUri = getRequiredConfig(configService, 'MONGODB_URI');
-  const clientId = getWhatsappClientId(configService);
-  const mongooseModule = await import('mongoose');
-  const mongoose = mongooseModule.default;
-  const wwebjsMongoModule = (await import('wwebjs-mongo')) as unknown as {
-    MongoStore: MongoStoreConstructor;
-  };
-  const MongoStoreWithTypes = wwebjsMongoModule.MongoStore;
-
-  await ensureMongoConnection(mongoUri, mongoose);
-
-  return new RemoteAuth({
-    store: new MongoStoreWithTypes({ mongoose }),
-    clientId,
-    backupSyncIntervalMs: getRemoteBackupSyncIntervalMs(configService),
-  });
-};
-
-const buildAuthStrategy = async (configService: ConfigService) => {
   const authMode = getWhatsappAuthMode(configService);
   const clientId = getWhatsappClientId(configService);
 
@@ -103,15 +79,27 @@ const buildAuthStrategy = async (configService: ConfigService) => {
     });
   }
 
-  return buildRemoteAuthStrategy(configService);
+  const database = connection.db;
+  if (!database) {
+    throw new Error('La conexión a MongoDB para WhatsApp no está disponible.');
+  }
+
+  const dataPath = resolve('.wwebjs_auth');
+
+  return new RemoteAuth({
+    clientId,
+    dataPath,
+    store: createWhatsappSessionStore(database, dataPath),
+    backupSyncIntervalMs: getRemoteBackupSyncIntervalMs(configService),
+  });
 };
 
 export const whatsappClientProvider = {
   provide: WHATSAPP_CLIENT,
-  inject: [ConfigService],
-  useFactory: async (configService: ConfigService) => {
+  inject: [ConfigService, DATABASE_CONNECTION],
+  useFactory: (configService: ConfigService, connection: Connection) => {
     const client = new Client({
-      authStrategy: await buildAuthStrategy(configService),
+      authStrategy: buildAuthStrategy(configService, connection),
       puppeteer: {
         executablePath: getRequiredConfig(configService, 'CHROMIUM_DIR'),
         headless: true,
