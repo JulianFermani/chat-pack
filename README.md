@@ -30,7 +30,7 @@ docker compose up -d
 docker build -t chat-pack .
 ```
 
-Esto crea una imagen Docker llamada `chat-pack` a partir del `Dockerfile` del proyecto.
+Esto crea una imagen Docker llamada `chat-pack` a partir del `Dockerfile` del proyecto. En producción, GitHub Actions construye la imagen ARM64 y la publica en GitHub Container Registry. El VPS descarga esa imagen antes de detener el bot y conserva la versión anterior para poder volver atrás.
 
 ---
 
@@ -161,10 +161,13 @@ Si no queda disponible como `yt-dlp`, configurá `SOCIAL_DOWNLOAD_YTDLP_PATH` co
 ## ▶️ Correr el proyecto en producción
 
 ```bash
-docker run --network=chat-pack-net -d chat-pack:latest
+docker run --network=chat-pack-net \
+  --mount "type=bind,src=$PWD/config/env/production.env,dst=/usr/src/app/config/env/production.env,readonly" \
+  -d chat-pack:latest
 ```
 
 - `--network=chat-pack-net`: conecta tu app a la misma red que MongoDB.
+- El archivo `config/env/production.env` debe existir en el host. Se monta al arrancar y no se incluye en la imagen.
 - `-d`: corre el contenedor en segundo plano.
 
 ---
