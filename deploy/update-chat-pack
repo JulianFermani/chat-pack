@@ -19,7 +19,9 @@ registry_config=$(mktemp -d)
 trap 'rm -rf -- "$registry_config"' EXIT
 printf '%s\n' "$REGISTRY_TOKEN" | docker --config "$registry_config" login \
   ghcr.io --username "$REGISTRY_USER" --password-stdin
+download_started=$SECONDS
 docker --config "$registry_config" pull "$IMAGE_REF"
+echo "Imagen descargada en $((SECONDS - download_started)) s."
 new_image=$(docker image inspect --format '{{.Id}}' "$IMAGE_REF")
 
 if [[ "$new_image" == "$previous_image" && -n "$previous_container" ]] &&
@@ -53,6 +55,7 @@ wait_for_whatsapp() {
   return 1
 }
 
+restart_started=$SECONDS
 if [[ -n "$previous_container" ]] && ! docker stop "$previous_container"; then
   docker rm "$new_container"
   exit 1
@@ -66,6 +69,7 @@ if ! docker start "$new_container" || ! wait_for_whatsapp; then
   fi
   exit 1
 fi
+echo "Arranque verificado en $((SECONDS - restart_started)) s desde el reemplazo."
 
 docker image tag "$new_image" chat-pack:latest
 if [[ -n "$previous_image" && "$previous_image" != "$new_image" ]]; then

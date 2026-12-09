@@ -57,6 +57,7 @@ describe('WhatsApp session store', () => {
 
   it('reads the archive from RemoteAuth’s data path and restores it from the same GridFS bucket', async () => {
     const archivePath = join(dataPath, filename);
+    const restoredArchivePath = join(dataPath, 'clean-container', filename);
     const contents = Buffer.from('new backup');
     const database = {} as mongo.Db;
     const store = createWhatsappSessionStore(database, dataPath);
@@ -71,9 +72,9 @@ describe('WhatsApp session store', () => {
 
     await rm(archivePath);
     expect(await store.sessionExists({ session })).toBe(true);
-    await store.extract({ session, path: archivePath });
+    await store.extract({ session, path: restoredArchivePath });
     expect(bucket.openDownloadStreamByName).toHaveBeenCalledWith(filename);
-    expect(await readFile(archivePath)).toEqual(contents);
+    expect(await readFile(restoredArchivePath)).toEqual(contents);
   });
 
   it('keeps the previous backup when the source archive is missing', async () => {
