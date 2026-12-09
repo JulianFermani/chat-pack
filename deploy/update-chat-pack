@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+env_path="$HOME/chat-pack/config/env/production.env"
+if [[ ! -f "$env_path" ]]; then
+  echo "No existe el archivo de configuración: $env_path" >&2
+  exit 1
+fi
+
+previous_container=$(docker ps -aq --filter ancestor=chat-pack:latest)
+if [[ "$previous_container" == *$'\n'* ]]; then
+  echo 'Hay más de un contenedor de Chat Pack; no se reemplazó ninguno.' >&2
+  exit 1
+fi
+previous_image=$(docker image inspect --format '{{.Id}}' chat-pack:latest 2>/dev/null || true)
+retired_image=$(docker image inspect --format '{{.Id}}' chat-pack:previous 2>/dev/null || true)
+
+registry_config=$(mktemp -d)
+trap 'rm -rf -- "$registry_config"' EXIT
+printf '%s\n' "$REGISTRY_TOKEN" | docker --config "$registry_config" login \
+  ghcr.io --username "$REGISTRY_USER" --password-stdin
+docker --config "$registry_config" pull "$IMAGE_REF"
+new_image=$(docker image inspect --format '{{.Id}}' "$IMAGE_REF")
+
+if [[ "$new_image" == "$previous_image" && -n "$previous_container" ]] &&
+  [[ $(docker inspect --format '{{.State.Running}}' "$previous_container") == true ]]; then
+  docker image rm "$IMAGE_REF"
+  echo 'El contenedor de Chat Pack ya usa esta imagen.'
+  exit 0
+fi
+
+new_container=$(docker create --restart always --network chat-pack-net \
+  --mount "type=bind,src=$env_path,dst=/usr/src/app/config/env/production.env,readonly" \
+  -e WHATSAPP_AUTH_MODE=remote "$new_image")
+
+wait_for_whatsapp() {
+  local logs
+  for ((attempt = 0; attempt < 60; attempt++)); do
+    [[ $(docker inspect --format '{{.State.Running}} {{.RestartCount}}' "$new_container") == 'true 0' ]] || return 1
+    logs=$(docker logs "$new_container" 2>&1) || return 1
+    case "$logs" in
+      *'Fallo la inicializacion del cliente de WhatsApp'*)
+        return 1 ;;
+      *'El cliente está listo para recibir mensajes'*)
+        echo 'WhatsApp está listo.'
+        return 0 ;;
+      *'Escaneá el QR:'*)
+        echo 'WhatsApp está esperando que se vincule el dispositivo por QR.'
+        return 0 ;;
+    esac
+    sleep 2
+  done
+  return 1
+}
+
+if [[ -n "$previous_container" ]] && ! docker stop "$previous_container"; then
+  docker rm "$new_container"
+  exit 1
+fi
+
+if ! docker start "$new_container" || ! wait_for_whatsapp; then
+  echo 'WhatsApp no inició con la imagen nueva. Se restaura el contenedor anterior.' >&2
+  docker rm -f "$new_container"
+  if [[ -n "$previous_container" ]]; then
+    docker start "$previous_container"
+  fi
+  exit 1
+fi
+
+docker image tag "$new_image" chat-pack:latest
+if [[ -n "$previous_image" && "$previous_image" != "$new_image" ]]; then
+  docker image tag "$previous_image" chat-pack:previous
+fi
+if [[ -n "$previous_container" ]]; then
+  docker rm "$previous_container"
+fi
+docker image rm "$IMAGE_REF"
+
+if [[ -n "$retired_image" && "$retired_image" != "$previous_image" && "$retired_image" != "$new_image" ]]; then
+  docker image rm "$retired_image" || echo 'La imagen anterior sigue referenciada; se conserva.'
+fi

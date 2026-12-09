@@ -5,31 +5,48 @@ on:
       - main
   workflow_dispatch:
 
+concurrency:
+  group: chat-pack-production
+  cancel-in-progress: false
+
 jobs:
-  build:
-    name: Build
-    runs-on: ubuntu-latest
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
     steps:
-      - name: pull codigo en VPS
-        uses: appleboy/ssh-action@master
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Identificar imagen
+        id: image
+        shell: bash
+        run: echo "ref=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+      - name: Construir y publicar la imagen ARM64
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.image.outputs.ref }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=chat-pack-arm64
+          cache-to: type=gha,scope=chat-pack-arm64,mode=max,ignore-error=true
+      - name: Actualizar Chat Pack en el VPS
+        uses: appleboy/ssh-action@v1.2.2
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.ref }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
-          script: |
-            set -e
-            cd ~/chat-pack/
-            git fetch origin main
-            git reset --hard origin/main
-            CONTAINER_IDS=$(docker ps -a | grep "chat-pack:latest" | awk '{print $1}')
-            docker build -t chat-pack .
-            if [ ! -z "$CONTAINER_IDS" ]; then
-              echo "Stopping containers: $CONTAINER_IDS"
-              docker stop $CONTAINER_IDS
-              echo "Removing containers: $CONTAINER_IDS"
-              docker rm $CONTAINER_IDS
-            else
-              echo "No containers found for image 'chat-pack:latest'"
-            fi
-            docker run --restart always --network=chat-pack-net \
-              -e WHATSAPP_AUTH_MODE=remote -d chat-pack:latest
+          envs: IMAGE_REF,REGISTRY_USER,REGISTRY_TOKEN
+          script_path: deploy/update-chat-pack
