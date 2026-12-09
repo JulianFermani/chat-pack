@@ -39,7 +39,7 @@ Esto crea una imagen Docker llamada `chat-pack` a partir del `Dockerfile` del pr
 El cliente soporta dos modos de autenticación configurables por entorno:
 
 - `WHATSAPP_AUTH_MODE=local`: guarda la sesión en `.wwebjs_auth/`.
-- `WHATSAPP_AUTH_MODE=remote`: guarda la sesión en MongoDB usando `wwebjs-mongo`.
+- `WHATSAPP_AUTH_MODE=remote`: guarda la sesión en MongoDB usando GridFS. Es el modo que usa el despliegue a producción.
 
 Variables comunes:
 
@@ -60,9 +60,11 @@ WHATSAPP_REMOTE_BACKUP_SYNC_INTERVAL_MS=60000
 Notas:
 
 - `CHROMIUM_DIR` es obligatoria en ambos modos.
-- `MONGODB_URI` solo es obligatoria cuando `WHATSAPP_AUTH_MODE=remote`.
+- `MONGODB_URI` configura la base que usa la aplicación. Si ya estás usando MongoDB en producción, mantené la misma URI.
 - `WHATSAPP_CLIENT_ID` es opcional. Si no se define, se usa `cliente`.
-- `WHATSAPP_REMOTE_BACKUP_SYNC_INTERVAL_MS` es opcional. Si no se define, se usa `60000`.
+- `WHATSAPP_REMOTE_BACKUP_SYNC_INTERVAL_MS` es opcional y tiene un mínimo y valor por defecto de `60000`.
+
+Al pasar de `local` a `remote`, escaneá el QR una vez para vincular la sesión remota. El primer respaldo se intenta un minuto después de que el cliente queda listo. Esperá el mensaje `Sesión remota guardada en MongoDB.` antes de reiniciar o recrear el contenedor. Para recuperar esa sesión, conservá el mismo `WHATSAPP_CLIENT_ID` y la misma base de datos.
 
 ---
 
