@@ -3,3 +3,7 @@ dist
 *.log
 *.md
 .git
+.github
+.wwebjs_auth
+.wwebjs_cache
+config/env
