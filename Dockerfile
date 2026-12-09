@@ -14,8 +14,8 @@ WORKDIR /usr/src/app
 # Copy package.json and package-lock.json to the working directory
 COPY package*.json ./
 
-# Install the application dependencies
-RUN npm install
+# Use the system Chromium installed above.
+RUN PUPPETEER_SKIP_DOWNLOAD=true npm ci
 
 # Copy the rest of the application files
 COPY . .
